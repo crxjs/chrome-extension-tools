@@ -1,5 +1,5 @@
 import { Subscription } from 'rxjs'
-import { HMRPayload, ResolvedConfig, UserConfig } from 'vite'
+import { HMRPayload, ResolvedConfig, UserConfig, ViteDevServer } from 'vite'
 import { contentScripts } from './contentScripts'
 import { manifestFiles } from './files'
 import { update } from './fileWriter'
@@ -85,7 +85,7 @@ function escapeRegExp(text: string) {
 
 export const pluginHMR: CrxPluginFn = () => {
   let inputManifestFiles: ManifestFiles
-  let decoratedSend: ((payload: HMRPayload) => void) | undefined
+  let decoratedSend: ViteDevServer['ws']['send'] | undefined
   let config: ResolvedConfig
   let subs: Subscription
   let liveReload = true
@@ -124,7 +124,19 @@ export const pluginHMR: CrxPluginFn = () => {
         if (server.ws.send !== decoratedSend) {
           // decorate server websocket send method
           const { send } = server.ws
-          decoratedSend = (payload: HMRPayload) => {
+          decoratedSend = ((
+            payloadOrEvent: HMRPayload | string,
+            data?: unknown,
+          ) => {
+            const payload: HMRPayload =
+              typeof payloadOrEvent === 'string'
+                ? {
+                    type: 'custom',
+                    event: payloadOrEvent,
+                    data,
+                  }
+                : payloadOrEvent
+
             if (payload.type === 'error') {
               send({
                 type: 'custom',
@@ -136,7 +148,7 @@ export const pluginHMR: CrxPluginFn = () => {
             }
 
             send(payload) // don't interfere with normal hmr
-          }
+          }) as ViteDevServer['ws']['send']
           server.ws.send = decoratedSend
 
           subs = new Subscription(() => (subs = new Subscription()))
