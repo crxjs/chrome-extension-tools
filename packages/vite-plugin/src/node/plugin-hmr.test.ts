@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import type { HMRPayload, ViteDevServer } from 'vite'
+import { describe, expect, it, vi } from 'vitest'
+import { hmrPayload$ } from './fileWriter-hmr'
 import { getChangedFilePath, getHmrHostConfig, pluginHMR } from './plugin-hmr'
 import { pluginOptionsProvider } from './plugin-optionsProvider'
 
@@ -100,5 +102,85 @@ describe('getChangedFilePath', () => {
         '/repo/project-other/src/main-world.ts',
       ),
     ).toBe(null)
+  })
+})
+
+describe('pluginHMR configureServer ws.send', () => {
+  const setupServer = () => {
+    const send = vi.fn()
+    const server = { ws: { send } } as unknown as ViteDevServer
+    const [plugin] = [pluginHMR()].flat()
+    const configureServer = plugin.configureServer
+    if (typeof configureServer !== 'function') {
+      throw new Error('Missing configureServer hook')
+    }
+    Reflect.apply(configureServer, {}, [server])
+    return { plugin, server, send }
+  }
+
+  const closePlugin = (plugin: ReturnType<typeof setupServer>['plugin']) => {
+    const closeBundle = plugin.closeBundle
+    if (typeof closeBundle === 'function') {
+      Reflect.apply(closeBundle, {}, [])
+    }
+  }
+
+  it('forwards custom event name and data arguments to ws.send and hmrPayload$', () => {
+    const { plugin, server, send } = setupServer()
+    const observed: HMRPayload[] = []
+    const sub = hmrPayload$.subscribe((payload) => observed.push(payload))
+
+    try {
+      const checkerData = { event: 'ERROR', payload: { message: 'type error' } }
+      server.ws.send('vite-plugin-checker', checkerData)
+
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(send).toHaveBeenCalledWith({
+        type: 'custom',
+        event: 'vite-plugin-checker',
+        data: checkerData,
+      })
+      expect(observed).toEqual([
+        {
+          type: 'custom',
+          event: 'vite-plugin-checker',
+          data: checkerData,
+        },
+      ])
+
+      server.ws.send('custom:ping')
+      expect(send).toHaveBeenNthCalledWith(2, {
+        type: 'custom',
+        event: 'custom:ping',
+        data: undefined,
+      })
+    } finally {
+      sub.unsubscribe()
+      closePlugin(plugin)
+    }
+  })
+
+  it('preserves standard payload and error payload forwarding', () => {
+    const { plugin, server, send } = setupServer()
+
+    try {
+      const fullReload: HMRPayload = { type: 'full-reload' }
+      server.ws.send(fullReload)
+      expect(send).toHaveBeenNthCalledWith(1, fullReload)
+
+      const errPayload: HMRPayload = {
+        type: 'error',
+        err: { message: 'boom', stack: '' },
+      }
+      server.ws.send(errPayload)
+      expect(send).toHaveBeenNthCalledWith(2, {
+        type: 'custom',
+        event: 'crx:content-script-payload',
+        data: errPayload,
+      })
+      expect(send).toHaveBeenNthCalledWith(3, errPayload)
+    } finally {
+      closePlugin(plugin)
+    }
   })
 })
