@@ -8,6 +8,8 @@ import {
   waitForRegisteredContentScripts,
 } from '../helpers'
 
+console.log('change')
+
 test(
   'iife content script rebuilds on change and works after page reload',
   async () => {

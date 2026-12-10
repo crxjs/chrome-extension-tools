@@ -63,5 +63,3 @@ And thank you to all our backers! 🙏
 
 If these plugins have helped you ship your product faster, please consider
 [sponsoring me](https://github.com/sponsors/jacksteamdev) on GitHub.
-
-.
