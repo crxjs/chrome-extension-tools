@@ -17,26 +17,26 @@ Build cross-browser extensions with native <code>HMR</code> and <code>zero-confi
 <a href="https://discord.com/invite/FnnE4XR7Wj">💬 Discord </a>
 </h2>
 
-
 ## 📦 Create CRXJS Project
+
 ```shell
 npm create crxjs@latest
-``` 
+```
 
 > [!IMPORTANT]
 > `@latest` MUST NOT be omitted, otherwise `npm` may resolve to a cached and outdated version of the package.
 
 ## ✨ Features
 
-- 🧩 **Full Vite Plugin Ecosystem** - Leverage any Vite-compatible plugins with zero extra setup  
-- ⚙️ **Zero Configuration** - Start developing immediately with intelligent defaults  
-- 3️⃣ **Manifest V3 Support** - Built for modern Chrome extensions with enhanced security  
+- 🧩 **Full Vite Plugin Ecosystem** - Leverage any Vite-compatible plugins with zero extra setup
+- ⚙️ **Zero Configuration** - Start developing immediately with intelligent defaults
+- 3️⃣ **Manifest V3 Support** - Built for modern Chrome extensions with enhanced security
 - 🔥 **True Hot Module Replacement** - Instant UI updates while preserving extension state 🎈**works with content scripts**
 - 📁 **Static Asset Import** - Directly reference images/fonts in your code
-- 🤖 **Auto Web-Accessible Resources** - Automatic generation of `web_accessible_resources` manifest entries  
+- 🤖 **Auto Web-Accessible Resources** - Automatic generation of `web_accessible_resources` manifest entries
 
 > [!NOTE]  
-> Looking for MV2 support? See [`rollup-plugin`](packages/rollup-plugin/README.md)  
+> Looking for MV2 support? See [`rollup-plugin`](packages/rollup-plugin/README.md)
 
 ## 💻 Development
 
@@ -63,3 +63,5 @@ And thank you to all our backers! 🙏
 
 If these plugins have helped you ship your product faster, please consider
 [sponsoring me](https://github.com/sponsors/jacksteamdev) on GitHub.
+
+.
