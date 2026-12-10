@@ -246,7 +246,7 @@ jobs:
 
   firefox:
     name: Firefox E2E (${{ matrix.os }}, Vite ${{ matrix.vite-version }})
-    needs: [lint, unit-output, compat, e2e]
+    needs: [lint, unit-output, compat]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
