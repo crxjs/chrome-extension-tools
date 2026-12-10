@@ -173,7 +173,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # Pin the Linux runner for setup-xvfb's system dependencies.
+        os: [ubuntu-24.04, windows-latest]
         vite-version: ["3", "6", "7", "8.1"]
     defaults:
       run:
