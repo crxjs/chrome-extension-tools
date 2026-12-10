@@ -251,7 +251,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
+        # Pin the runner for Playwright Firefox's system dependencies.
+        os: [ubuntu-24.04]
         vite-version: ["3", "6", "7", "8.1"]
     defaults:
       run:
