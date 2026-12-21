@@ -6,6 +6,7 @@ export {}
 
 import type { CrxHMRPayload } from 'src/types'
 import type { HMRPayload } from 'vite'
+import { toDevServerUrl } from './dev-server-url'
 
 // injected by the hmr plugin when served
 declare const __BASE__: string
@@ -41,13 +42,10 @@ self.addEventListener('fetch', (fetchEvent) => {
  * https://bugs.chromium.org/p/chromium/issues/detail?id=1247690#c_ts1631117342
  */
 async function sendToServer(req: Request): Promise<Response> {
-  const url = new URL(req.url)
   const requestHeaders = new Headers(req.headers)
 
   // change the url to point to the dev server
-  url.protocol = __SERVER_PROTO__ + ':'
-  url.host = 'localhost'
-  url.port = __SERVER_PORT__
+  const url = toDevServerUrl(req.url, __SERVER_PROTO__, __SERVER_PORT__)
   // add a timestamp to force Chrome to do a new request
   url.searchParams.set('t', Date.now().toString())
   // URLSearchParams adds "=" to every empty param & vite doesn't like it
