@@ -1,0 +1,15 @@
+{
+  "description": "test IIFE content script dependency reload",
+  "manifest_version": 3,
+  "name": "IIFE Content Script Dependency HMR Test",
+  "content_scripts": [
+    {
+      "matches": ["https://example.com/*"],
+      "js": ["src/content.iife.ts"]
+    }
+  ],
+  "version": "1.0.0",
+  "background": {
+    "service_worker": "src/background.ts"
+  }
+}

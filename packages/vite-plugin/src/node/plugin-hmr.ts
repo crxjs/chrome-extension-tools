@@ -7,6 +7,7 @@ import { crxHMRPayload$, hmrPayload$ } from './fileWriter-hmr'
 import { fileWriterError$ } from './fileWriter-rxjs'
 import { getFileName, prefix } from './fileWriter-utilities'
 import { _debug } from './helpers'
+import { iifeDependencies } from './iifeDependencies'
 import { isImporter } from './isImporter'
 import { isAbsolute, join, normalize, relative } from './path'
 import { getContentCssEntries } from './plugin-contentScripts_declared'
@@ -261,11 +262,22 @@ export const pluginHMR: CrxPluginFn = () => {
               }
             }
 
-            // For IIFE scripts, also check the raw file path since they're not in the module graph.
+            // For IIFE scripts, check the raw file path since they're not in the
+            // module graph. The changed file may be the entry itself or any module
+            // inlined into the IIFE bundle (recorded in iifeDependencies, because
+            // those imports never enter the dev server module graph).
             // IIFE scripts need a runtime reload after rebuild because Chrome caches
             // the content script files registered via registerContentScripts / executeScript.
             const scriptPath = prefix('/', script.id)
-            if (script.type === 'iife' && changedFilePath === scriptPath) {
+            const iifeDeps = iifeDependencies.get(
+              getFileName({ id: script.id, type: 'iife' }),
+            )
+            const changedIifeDep =
+              file != null && iifeDeps?.has(normalize(file.split('?')[0]))
+            if (
+              script.type === 'iife' &&
+              (changedFilePath === scriptPath || changedIifeDep)
+            ) {
               debug('IIFE script changed, triggering rebuild: %s', script.id)
               const updatedFiles = update(scriptPath)
               // Wait for the IIFE rebuild (which inlines everything) to complete, then reload.

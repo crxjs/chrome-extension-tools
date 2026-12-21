@@ -1,8 +1,21 @@
 import type { HMRPayload, ViteDevServer } from 'vite'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { contentScripts } from './contentScripts'
 import { hmrPayload$ } from './fileWriter-hmr'
-import { getChangedFilePath, getHmrHostConfig, pluginHMR } from './plugin-hmr'
+import { getFileName } from './fileWriter-utilities'
+import { iifeDependencies } from './iifeDependencies'
+import {
+  crxRuntimeReload,
+  getChangedFilePath,
+  getHmrHostConfig,
+  pluginHMR,
+} from './plugin-hmr'
 import { pluginOptionsProvider } from './plugin-optionsProvider'
+
+vi.mock('./fileWriter', () => ({
+  update: vi.fn(() => [{ file: Promise.resolve({}) }]),
+}))
+import { update } from './fileWriter'
 
 describe('getHmrHostConfig', () => {
   it('uses the Vite 8 WebSocket options without writing deprecated HMR fields', () => {
@@ -102,6 +115,63 @@ describe('getChangedFilePath', () => {
         '/repo/project-other/src/main-world.ts',
       ),
     ).toBe(null)
+  })
+})
+
+describe('pluginHMR handleHotUpdate IIFE dependency reload', () => {
+  const ROOT = '/root'
+
+  type HookFns = {
+    configResolved: (config: unknown) => void
+    transformCrxManifest: (manifest: unknown) => Promise<unknown>
+    handleHotUpdate: (ctx: unknown) => void
+  }
+
+  const setup = async () => {
+    const [pre, post] = [pluginHMR()].flat() as unknown as [HookFns, HookFns]
+    pre.configResolved({ root: ROOT, server: {}, build: { outDir: 'dist' } })
+    await post.transformCrxManifest({
+      manifest_version: 3,
+      name: 'test',
+      version: '1.0.0',
+    })
+    const send = vi.fn()
+    const server = { config: { root: ROOT, server: {} }, ws: { send } }
+    return { pre, server, send }
+  }
+
+  afterEach(() => {
+    contentScripts.clear()
+    iifeDependencies.clear()
+    vi.mocked(update).mockClear()
+  })
+
+  const addIifeScript = (id: string, deps: string[]) => {
+    contentScripts.set(id, { type: 'iife', id, refId: 'ref', matches: [] })
+    iifeDependencies.set(getFileName({ id, type: 'iife' }), new Set(deps))
+  }
+
+  it('reloads the extension when an IIFE dependency changes', async () => {
+    const { pre, server, send } = await setup()
+    const scriptId = '/src/content-end.iife.ts'
+    const dep = `${ROOT}/lib/injected.ts`
+    addIifeScript(scriptId, [dep])
+
+    pre.handleHotUpdate({ file: dep, modules: [], server })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(update).toHaveBeenCalledWith(scriptId)
+    expect(send).toHaveBeenCalledWith(crxRuntimeReload)
+  })
+
+  it('does not reload for a file that is not an IIFE dependency', async () => {
+    const { pre, server, send } = await setup()
+    addIifeScript('/src/content-end.iife.ts', [`${ROOT}/lib/injected.ts`])
+
+    pre.handleHotUpdate({ file: `${ROOT}/lib/unrelated.ts`, modules: [], server })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(send).not.toHaveBeenCalledWith(crxRuntimeReload)
   })
 })
 

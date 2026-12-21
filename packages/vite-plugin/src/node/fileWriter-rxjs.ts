@@ -35,7 +35,8 @@ import {
   getOutputPath,
   getViteUrl,
 } from './fileWriter-utilities'
-import { join } from './path'
+import { join, normalize } from './path'
+import { iifeDependencies } from './iifeDependencies'
 import { CrxDevAssetId, CrxDevScriptId, CrxPlugin } from './types'
 import convertSourceMap from 'convert-source-map'
 
@@ -539,10 +540,17 @@ async function bundleIife(
     (item): item is OutputChunk => isOutputChunk(item) && !item.isEntry,
   )
 
+  // Absolute paths of every module inlined into the IIFE. The IIFE is built in
+  // this separate build, so these never enter the dev server module graph —
+  // handleHotUpdate needs them to reload when a dependency (not just the entry)
+  // changes.
+  const moduleIds = Object.keys(entryChunk.modules)
+
   return {
     code: entryChunk.code,
     assets,
     extraChunks,
+    moduleIds,
   }
 }
 
@@ -554,10 +562,14 @@ function prepIifeScript(
     $.pipe(
       mergeMap(async ({ server }) => {
         const target = getOutputPath(server, fileName)
-        const { code, assets, extraChunks } = await bundleIife(
+        const { code, assets, extraChunks, moduleIds } = await bundleIife(
           server,
           script,
           fileName,
+        )
+        iifeDependencies.set(
+          fileName,
+          new Set(moduleIds.map((id) => normalize(id.split('?')[0]))),
         )
         return { target, source: code, deps: [], server, assets, extraChunks }
       }),
