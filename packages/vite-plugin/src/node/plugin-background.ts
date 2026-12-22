@@ -4,6 +4,7 @@ import type { PluginContext } from 'rollup'
 import type { ResolvedConfig } from 'vite'
 import { defineClientValues } from './defineClientValues'
 import { getFileName, getOutputPath } from './fileWriter-utilities'
+import { isString } from './helpers'
 import { getCrxHmrToken } from './hmrToken'
 import { isImporter } from './isImporter'
 import { ChromeManifestBackground, FirefoxManifestBackground } from './manifest'
@@ -40,7 +41,7 @@ export const pluginBackground: CrxPluginFn = () => {
   let config: ResolvedConfig
   let browser: Browser
   let liveReload = true
-  let devBackgroundLoader: { worker: string; fileName: string } | undefined
+  let devBackgroundLoader: { workers: string[]; fileName: string } | undefined
 
   return [
     {
@@ -77,29 +78,31 @@ export const pluginBackground: CrxPluginFn = () => {
       async handleHotUpdate({ file, modules, server, timestamp }) {
         if (!devBackgroundLoader) return
 
-        const background = join(server.config.root, devBackgroundLoader.worker)
-        const isBackgroundUpdate =
-          normalize(file) === normalize(background) ||
-          modules.some(isImporter(background))
+        const updatedWorkers = devBackgroundLoader.workers.filter((worker) => {
+          const background = join(server.config.root, worker)
+          return (
+            normalize(file) === normalize(background) ||
+            modules.some(isImporter(background))
+          )
+        })
 
-        if (!isBackgroundUpdate) return
+        if (!updatedWorkers.length) return
 
         const proto = server.config.server.https ? 'https' : 'http'
         const port = server.config.server.port?.toString()
         if (typeof port === 'undefined') return
 
         const loaderFile = getOutputPath(server, devBackgroundLoader.fileName)
-        const workerUrl = `${proto}://localhost:${port}/${devBackgroundLoader.worker}`
-        const timestampedWorkerUrl = addTimestamp(workerUrl, timestamp)
-        const loader = await fs.readFile(loaderFile, 'utf8')
-        await fs.outputFile(
-          loaderFile,
-          loader.replace(
+        let loader = await fs.readFile(loaderFile, 'utf8')
+        for (const worker of updatedWorkers) {
+          const workerUrl = `${proto}://localhost:${port}/${worker}`
+          const timestampedWorkerUrl = addTimestamp(workerUrl, timestamp)
+          loader = loader.replace(
             new RegExp(`${escapeRegExp(workerUrl)}(?:[?&]t=\\d+)?`, 'g'),
             timestampedWorkerUrl,
-          ),
-          'utf8',
-        )
+          )
+        }
+        await fs.outputFile(loaderFile, loader, 'utf8')
       },
     },
     {
@@ -115,10 +118,14 @@ export const pluginBackground: CrxPluginFn = () => {
         config = _config
       },
       renderCrxManifest(manifest) {
-        const worker =
+        const workers = (
           browser === 'firefox'
-            ? (manifest.background as FirefoxManifestBackground)?.scripts[0]
-            : (manifest.background as ChromeManifestBackground)?.service_worker
+            ? (manifest.background as FirefoxManifestBackground)?.scripts ?? []
+            : [
+                (manifest.background as ChromeManifestBackground)
+                  ?.service_worker,
+              ]
+        ).filter(isString)
 
         let loader: string
         if (config.command === 'serve') {
@@ -153,19 +160,20 @@ export const pluginBackground: CrxPluginFn = () => {
             // Dynamic top-level imports can miss runtime.onInstalled.
             loader = `import '${origin}/@vite/env';\n`
             loader += `import '${origin}${workerClientId}';\n`
-            if (worker) loader += `import '${origin}/${worker}';\n`
+            for (const worker of workers)
+              loader += `import '${origin}/${worker}';\n`
           } else {
             // development, required to define env vars
             loader = `import '${proto}://localhost:${port}/@vite/env';\n`
             // development, required hmr client
             loader += `import '${proto}://localhost:${port}${workerClientId}';\n`
             // development, optional service worker
-            if (worker)
+            for (const worker of workers)
               loader += `import '${proto}://localhost:${port}/${worker}';\n`
           }
-        } else if (worker) {
+        } else if (workers.length) {
           // production w/ service worker loader at root, see comment at top of file.
-          loader = `import './${worker}';\n`
+          loader = workers.map((worker) => `import './${worker}';\n`).join('')
         } else {
           // production w/o service worker, do nothing & early return
           return null
@@ -179,8 +187,8 @@ export const pluginBackground: CrxPluginFn = () => {
         })
         const loaderFileName = this.getFileName(refId)
         devBackgroundLoader =
-          config.command === 'serve' && worker
-            ? { worker, fileName: loaderFileName }
+          config.command === 'serve' && workers.length
+            ? { workers, fileName: loaderFileName }
             : undefined
 
         if (browser !== 'firefox') {
