@@ -210,10 +210,15 @@ export const pluginHMR: CrxPluginFn = () => {
 
         // check if changed file is a background dependency
         if (inputManifestFiles.background.length) {
-          const background = prefix('/', inputManifestFiles.background[0])
+          const backgrounds = inputManifestFiles.background.map((file) =>
+            prefix('/', file),
+          )
           if (
-            relFiles.has(background) ||
-            modules.some(isImporter(join(server.config.root, background)))
+            backgrounds.some(
+              (background) =>
+                relFiles.has(background) ||
+                modules.some(isImporter(join(server.config.root, background))),
+            )
           ) {
             if (liveReload) {
               debug('sending runtime reload')

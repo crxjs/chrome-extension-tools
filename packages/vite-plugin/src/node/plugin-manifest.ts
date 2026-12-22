@@ -580,14 +580,14 @@ export const pluginManifest: CrxPluginFn = () => {
           }
 
           if (manifest.background && 'scripts' in manifest.background) {
-            const file = manifest.background.scripts[0]
-            const id = join(config.root, file)
-            const refId = this.emitFile({
-              type: 'chunk',
-              id,
-              name: basename(file),
-            })
-            manifest.background.scripts = [refId]
+            manifest.background.scripts = manifest.background.scripts.map(
+              (file) =>
+                this.emitFile({
+                  type: 'chunk',
+                  id: join(config.root, file),
+                  name: basename(file),
+                }),
+            )
           }
 
           for (const file of htmlFiles(manifest)) {
@@ -729,9 +729,9 @@ export const pluginManifest: CrxPluginFn = () => {
           }
 
           if (manifest.background && 'scripts' in manifest.background) {
-            const ref = manifest.background.scripts[0]
-            const name = this.getFileName(ref)
-            manifest.background.scripts = [name]
+            manifest.background.scripts = manifest.background.scripts.map(
+              (ref) => this.getFileName(ref),
+            )
           }
 
           // update content script file names from refs
