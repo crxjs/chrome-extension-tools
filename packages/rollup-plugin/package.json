@@ -53,7 +53,7 @@
     "esbuild": "^0.25.0",
     "esbuild-runner": "^2.2.0",
     "fs-extra": "^8.1.0",
-    "glob": "^8.0.0",
+    "glob": "^14.0.6",
     "json-ptr": "^3.0.0",
     "jsonpath-plus": "10.2.0",
     "localforage": "^1.9.0",
