@@ -97,7 +97,10 @@ jobs:
           restore-keys: ${{ runner.os }}-${{ env.cache-name }}-
 
       - name: Install dependencies
-        run: pnpm install
+        env:
+          # The Git dependency builds in its own workspace; keep the outer lock frozen.
+          CI: "false"
+        run: pnpm install --frozen-lockfile
 
       - name: Create Release Pull Request or Publish to npm
         id: changesets
